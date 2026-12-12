@@ -1,0 +1,124 @@
+<%- include("partials/header.ejs") %>
+
+    <% if (error) { %>
+        <div class="error-banner">
+            <%= error %>
+        </div>
+        <% } %>
+
+            <!-- Add New Book Form -->
+            <section class="add-book-section">
+                <h2>Add a New Book</h2>
+                <form action="/add" method="POST" class="book-form">
+                    <div class="form-row">
+                        <input type="text" name="title" placeholder="Book Title *" required />
+                        <input type="text" name="author" placeholder="Author *" required />
+                    </div>
+                    <div class="form-row">
+                        <input type="text" id="isbn-input" name="isbn" placeholder="ISBN (e.g. 9780735211292)" />
+                        <button type="button" class="btn btn-secondary" onclick="lookupIsbn()">Auto-Fill Title</button>
+                        <input type="text" name="isbn" placeholder="ISBN (e.g. 9780735211292)" />
+                        <input type="number" name="rating" min="1" max="10" placeholder="Rating (1-10) *" required />
+                        <input type="date" name="date_read" required />
+                    </div>
+                    <textarea name="notes" rows="4" placeholder="Write your book summary and key notes..."></textarea>
+                    <button type="submit" class="btn btn-primary">Save Book</button>
+                </form>
+            </section>
+
+            <!-- Sorting Controls -->
+            <section class="sort-bar">
+                <span>Sort by:</span>
+                <a href="/?sort=recency" class="<%= currentSort === 'recency' ? 'active' : '' %>">Newest</a>
+                <a href="/?sort=rating" class="<%= currentSort === 'rating' ? 'active' : '' %>">Best Rating</a>
+                <a href="/?sort=title" class="<%= currentSort === 'title' ? 'active' : '' %>">Title (A–Z)</a>
+            </section>
+
+            <!-- Book List -->
+            <section class="book-list">
+                <% if (books.length===0) { %>
+                    <p>No books added yet. Add your first book above!</p>
+                    <% } %>
+
+                        <% books.forEach((book)=> { %>
+                            <article class="book-card" id="book-<%= book.id %>">
+                                <div class="book-cover">
+                                    <% if (book.isbn) { %>
+                                        <img src="<%= 'https://covers' + '.openlibrary.org/b/isbn/' + book.isbn + '-M.jpg' %>"
+                                            alt="Cover of <%= book.title %>" onerror="this.style.display='none'" />
+                                        <% } else { %>
+                                            <div class="no-cover">No Cover</div>
+                                            <% } %>
+                                </div>
+
+                                <div class="book-details">
+                                    <h3>
+                                        <%= book.title %> <span class="author">by <%= book.author %></span>
+                                    </h3>
+                                    <p class="meta">
+                                        Date read: <strong>
+                                            <%= new Date(book.date_read).toISOString().split('T')[0] %>
+                                        </strong> ·
+                                        How strongly I recommend it: <strong>
+                                            <%= book.rating %>/10
+                                        </strong>
+                                    </p>
+                                    <p class="notes">
+                                        <%= book.notes %>
+                                    </p>
+
+                                    <div class="actions">
+                                        <button type="button" class="btn btn-secondary"
+                                            onclick="toggleEdit('<%= book.id %>')">Edit</button>
+                                        <form action="/delete/<%= book.id %>" method="POST" style="display:inline;"
+                                            onsubmit="return confirm('Delete this book?');">
+                                            <button type="submit" class="btn btn-danger">Delete</button>
+                                        </form>
+                                    </div>
+
+                                    <!-- Inline Edit Form (hidden by default) -->
+                                    <form id="edit-form-<%= book.id %>" action="/edit/<%= book.id %>" method="POST"
+                                        class="edit-form hidden">
+                                        <div class="form-row">
+                                            <input type="text" name="title" value="<%= book.title %>" required />
+                                            <input type="text" name="author" value="<%= book.author %>" required />
+                                        </div>
+                                        <div class="form-row">
+                                            <input type="text" name="isbn" value="<%= book.isbn || '' %>"
+                                                placeholder="ISBN" />
+                                            <input type="number" name="rating" min="1" max="10"
+                                                value="<%= book.rating %>" required />
+                                            <input type="date" name="date_read"
+                                                value="<%= new Date(book.date_read).toISOString().split('T')[0] %>"
+                                                required />
+                                        </div>
+                                        <textarea name="notes" rows="4"><%= book.notes %></textarea>
+                                        <button type="submit" class="btn btn-primary">Update Book</button>
+                                        <button type="button" class="btn btn-secondary"
+                                            onclick="toggleEdit('<%= book.id %>')">Cancel</button>
+                                    </form>
+                                </div>
+                            </article>
+                            <% }) %>
+            </section>
+
+            <script>
+                function toggleEdit(id) {
+                    const form = document.getElementById("edit-form-" + id);
+                    form.classList.toggle("hidden");
+                }
+                async function lookupIsbn() {
+                    const isbn = document.getElementById("isbn-input").value.trim();
+                    if (!isbn) return alert("Please enter an ISBN first.");
+
+                    const res = await fetch(`/api/book/${isbn}`);
+                    if (!res.ok) return alert("Could not find book details for that ISBN.");
+
+                    const data = await res.json();
+                    console.log(data)
+                    document.querySelector('input[name="title"]').value = data.title;
+                    document.querySelector('input[name="author"]').value = data.author;
+                }
+            </script>
+
+            <%- include("partials/footer.ejs") %>
